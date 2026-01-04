@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cek Arus Traffic | Monitoring System</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- External CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Sidebar Stats -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-box">C</div>
+            <div class="brand-info">
+                <h1>Cek Arus Traffic</h1>
+                <p class="dev-tag">create wira aditia</p>
+            </div>
+            <button class="toggle-btn" id="sidebarToggle">≡</button>
+        </div>
+
+        <div class="api-status" id="apiStatus"><span class="live-dot"></span>System: Ready | Waiting for API...
+        </div>
+
+        <div class="traffic-status-box" id="trafficStatus">Radius 20m: MENUNGGU DATA</div>
+
+        <!-- Statistik Kinerja -->
+        <div class="stats-container">
+            <div class="stat-card stat-blue">
+                <span class="stat-label">🚀 Kecepatan Saat Ini</span>
+                <div class="stat-value" id="currSpeed">0 <small>km/h</small></div>
+                <div class="stat-meta">Kecepatan rata-rata segmen</div>
+            </div>
+
+            <div class="stat-card stat-red">
+                <span class="stat-label">📉 Indeks Kemacetan</span>
+                <div class="stat-value" id="congestionIndex">0%</div>
+                <div class="stat-meta">Persentase perlambatan</div>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-label">👥 Volume di Radius 20m</span>
+                <div class="stat-value" id="estUnits">0</div>
+                <div class="stat-meta">Estimasi unit saat ini</div>
+            </div>
+
+            <div class="stat-card stat-blue">
+                <span class="stat-label">📊 Rata-rata (1 Jam)</span>
+                <div class="stat-value" id="avg1h">0</div>
+                <div class="stat-meta">Unit per menit</div>
+            </div>
+
+            <div class="stat-card stat-yellow">
+                <span class="stat-label">📊 Rata-rata (12 Jam)</span>
+                <div class="stat-value" id="avg12h">0</div>
+                <div class="stat-meta">Unit per menit</div>
+            </div>
+
+            <div class="stat-card stat-red">
+                <span class="stat-label">📊 Rata-rata (24 Jam)</span>
+                <div class="stat-value" id="avg24h">0</div>
+                <div class="stat-meta">Unit per menit</div>
+            </div>
+
+            <div class="stat-card stat-primary">
+                <span class="stat-label">💾 Total Log (Sesi)</span>
+                <div class="stat-value" id="totalLogs">0</div>
+                <div class="stat-meta">Populasi data logger aktif</div>
+            </div>
+        </div>
+
+        <div class="refresh-countdown" id="countdown">
+            <span>Refresh otomatis (N/A)</span>
+            <div class="refresh-progress-container">
+                <div class="refresh-progress-bar" id="progressBar" style="width: 0%"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <div class="map-wrapper">
+            <!-- Floating Toolbar (API & Search) -->
+            <div class="map-overlay-tools" id="apiBar">
+                <div class="search-container">
+                    <input type="text" id="locationSearch" placeholder="Cari lokasi" class="glass-input">
+                    <button id="searchBtn" class="btn-glass">Cari</button>
+                </div>
+                <div class="api-container">
+                    <input type="text" id="apiKey" placeholder="Masukan Api Tomtom" class="glass-input">
+                    <button id="syncBtn" class="btn-sync">Sync API</button>
+                </div>
+            </div>
+
+            <!-- Floating Run Button -->
+            <div id="runContainer" class="run-overlay" style="display: none;">
+                <button id="runBtn" class="btn-run">
+                    <span class="run-icon">▶</span> RUN APPLICATION
+                </button>
+            </div>
+
+            <div id="map"></div>
+
+            <!-- Map Legend -->
+            <div class="map-legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--accent-green)"></div>
+                    <span>Lancar (Radius 20m)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--accent-yellow)"></div>
+                    <span>Padat (Radius 20m)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--accent-red)"></div>
+                    <span>Macet (Radius 20m)</span>
+                </div>
+            </div>
+
+            <!-- Floating Toggle Bottom -->
+            <button class="toggle-bottom-btn" id="toggleBottomBtn" onclick="toggleBottomPanel()"
+                title="Klik untuk sembunyikan/tampilkan panel data">▼</button>
+        </div>
+
+        <div class="dashboard-panels" id="bottomDashboard">
+            <!-- Chart Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-title">Trend Volume Trafik</span>
+                </div>
+                <canvas id="trafficTrendChart" style="flex: 1; min-height: 250px;"></canvas>
+            </div>
+
+            <!-- Log Table Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-title">Data Logger Historis</span>
+                    <button onclick="exportLogs()" class="btn-primary"
+                        style="padding: 4px 12px; font-size: 0.75rem;">Export Data</button>
+                </div>
+                <div class="log-table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Waktu</th>
+                                <th>Speed</th>
+                                <th>Volume</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logTableBody">
+                            <!-- Data logs here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- External Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
